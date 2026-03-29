@@ -1,0 +1,114 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String    @id @default(cuid())
+  email     String    @unique
+  password  String
+  name      String
+  avatarUrl String?
+  role      Role      @default(member)
+  createdAt DateTime  @default(now())
+
+  ownedProjects  Project[] @relation("ProjectOwner")
+  assignedTasks  Task[]
+  authoredComments Comment[]
+
+  @@map("users")
+}
+
+enum Role {
+  admin
+  member
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  name        String
+  description String?
+  status      ProjectStatus @default(active)
+  ownerId     String
+  createdAt   DateTime      @default(now())
+  deletedAt   DateTime?
+
+  owner  User   @relation("ProjectOwner", fields: [ownerId], references: [id])
+  tasks  Task[]
+
+  @@map("projects")
+  @@index([ownerId])
+  @@index([status])
+}
+
+enum ProjectStatus {
+  active
+  archived
+}
+
+model Task {
+  id          String       @id @default(cuid())
+  title       String
+  description String?
+  status      TaskStatus   @default(backlog)
+  priority    TaskPriority @default(medium)
+  projectId   String
+  assigneeId  String?
+  dueDate     DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  deletedAt   DateTime?
+
+  project    Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignee   User?      @relation(fields: [assigneeId], references: [id])
+  comments   Comment[]
+
+  @@map("tasks")
+  @@index([projectId])
+  @@index([assigneeId])
+  @@index([status])
+  @@index([priority])
+}
+
+enum TaskStatus {
+  backlog
+  in_progress
+  review
+  done
+}
+
+enum TaskPriority {
+  low
+  medium
+  high
+  urgent
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  content  String
+  taskId   String
+  authorId String
+  createdAt DateTime @default(now())
+  deletedAt DateTime?
+
+  task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id])
+
+  @@map("comments")
+  @@index([taskId])
+  @@index([authorId])
+}
+
+model Feature {
+  id        String   @id @default(cuid())
+  name     String   @unique
+  isEnabled Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("features")
+}
